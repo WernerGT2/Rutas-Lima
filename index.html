@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rutas de buses – Lima</title>
+<style>
+  :root{
+    --bg:#ffffff; --fg:#111827; --muted:#4b5563; --card:#f3f4f6; --line:#d1d5db;
+    --accent:#1d4ed8; --accent-fg:#ffffff; --warn:#92400e; --warn-bg:#fef3c7;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0f172a; --fg:#f9fafb; --muted:#cbd5e1; --card:#1e293b; --line:#334155;
+      --accent:#60a5fa; --accent-fg:#0f172a; --warn:#fde68a; --warn-bg:#451a03;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0f172a; --fg:#f9fafb; --muted:#cbd5e1; --card:#1e293b; --line:#334155;
+    --accent:#60a5fa; --accent-fg:#0f172a; --warn:#fde68a; --warn-bg:#451a03;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  main{max-width:640px;margin:0 auto;padding:16px}
+  h1{font-size:1.6rem;margin:.4rem 0}
+  h2{font-size:1.25rem;margin:1.2rem 0 .5rem}
+  .muted{color:var(--muted)}
+  .aviso{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:12px 14px;margin:12px 0}
+  .tarjeta{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+  .bus{display:flex;align-items:center;gap:12px}
+  .badge{min-width:64px;text-align:center;font-weight:800;font-size:1.2rem;color:#fff;border-radius:10px;padding:10px 6px}
+  .bus svg{flex:0 0 auto}
+  label{display:block;font-weight:700;margin-bottom:6px}
+  input,select{width:100%;font:inherit;padding:14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--fg)}
+  input:focus,select:focus,button:focus,a:focus{outline:3px solid var(--accent);outline-offset:2px}
+  button,.btn{display:block;width:100%;font:inherit;font-weight:700;text-align:center;text-decoration:none;padding:14px;border:0;border-radius:12px;background:var(--accent);color:var(--accent-fg);cursor:pointer;margin-top:10px}
+  .btn-sec{background:transparent;color:var(--accent);border:2px solid var(--accent)}
+  ul{padding-left:1.2rem}
+  footer{margin:24px 0;font-size:.9rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="titulo">Rutas de buses</h1>
+  <p class="muted" id="subtitulo">Escanea el código QR del paradero para ver los buses que pasan.</p>
+
+  <div class="aviso" role="note">
+    <strong>Datos de ejemplo.</strong> Las rutas, destinos y paraderos de esta página son ficticios. Reemplázalos por los datos reales antes de usarla.
+  </div>
+
+  <details class="tarjeta" style="margin-top:12px">
+    <summary style="font-weight:700;font-size:1.1rem;cursor:pointer">¿Cómo usar? (toca aquí)</summary>
+    <ol style="margin:10px 0 0">
+      <li>Escanea el código QR del paradero con la cámara de tu celular.</li>
+      <li>Mira la lista de buses que pasan por este paradero.</li>
+      <li>Escribe a dónde quieres ir en "¿A dónde quieres ir?".</li>
+      <li>Toca el botón azul para ver la ruta en Google Maps.</li>
+    </ol>
+    <p class="muted">Todo se muestra con texto e imágenes. No necesitas escuchar nada.</p>
+  </details>
+
+  <section aria-labelledby="h-paradero">
+    <h2 id="h-paradero">Paradero</h2>
+    <div class="tarjeta">
+      <div id="nombre-paradero" style="font-weight:700"></div>
+      <label for="selector" class="muted" style="font-weight:400;margin-top:8px">Cambiar paradero (solo para pruebas)</label>
+      <select id="selector"></select>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-buses">
+    <h2 id="h-buses">Buses que pasan por este paradero</h2>
+    <div id="lista-buses"></div>
+  </section>
+
+  <section aria-labelledby="h-buscar">
+    <h2 id="h-buscar">¿A dónde quieres ir?</h2>
+    <label for="destino">Escribe un destino o elige uno</label>
+    <input id="destino" list="lista-destinos" placeholder="Ej.: Miraflores" autocomplete="off">
+    <datalist id="lista-destinos"></datalist>
+    <button id="buscar" type="button">Buscar rutas</button>
+    <div id="resultado" aria-live="polite"></div>
+  </section>
+
+  <footer>
+    Tesis: sistema de consulta de rutas de buses con código QR para personas con discapacidad auditiva – Lima Metropolitana.
+  </footer>
+</main>
+
+<script>
+/* ============ DATOS DE EJEMPLO (reemplazar por datos reales) ============ */
+const RUTAS = {
+  "A1": { color:"#1d4ed8", destinos:["Miraflores","Centro de Lima","San Isidro"] },
+  "B2": { color:"#047857", destinos:["Barranco","Surco","Centro de Lima"] },
+  "C3": { color:"#b45309", destinos:["San Borja","La Victoria","Miraflores"] },
+  "D4": { color:"#7c3aed", destinos:["Callao","Centro de Lima"] }
+};
+const PARADEROS = {
+  "p001": { nombre:"Paradero de prueba 1 (Av. Ejemplo cuadra 1)", lat:-12.1196, lng:-77.0297, rutas:["A1","B2","C3"] },
+  "p002": { nombre:"Paradero de prueba 2 (Jr. Ejemplo cuadra 5)", lat:-12.0464, lng:-77.0428, rutas:["B2","D4"] }
+};
+const DESTINOS = ["Miraflores","Centro de Lima","San Isidro","Barranco","Surco","San Borja","La Victoria","Callao"];
+/* ======================================================================= */
+
+const $ = id => document.getElementById(id);
+const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();
+
+// Paradero actual: ?p=p001 (cada código QR apunta a su paradero)
+function paraderoActual(){
+  const p = new URLSearchParams(location.search).get("p");
+  return PARADEROS[p] ? p : Object.keys(PARADEROS)[0];
+}
+
+// Silueta de bus en SVG (no depende de imágenes externas)
+function iconoBus(color){
+  return `<svg width="56" height="40" viewBox="0 0 56 40" aria-hidden="true">
+    <rect x="2" y="4" width="52" height="28" rx="6" fill="${color}"/>
+    <rect x="8" y="9" width="12" height="9" rx="2" fill="#fff"/>
+    <rect x="23" y="9" width="12" height="9" rx="2" fill="#fff"/>
+    <rect x="38" y="9" width="10" height="9" rx="2" fill="#fff"/>
+    <circle cx="14" cy="34" r="5" fill="#111"/><circle cx="42" cy="34" r="5" fill="#111"/>
+  </svg>`;
+}
+
+function mostrarParadero(id){
+  const p = PARADEROS[id];
+  $("nombre-paradero").textContent = p.nombre;
+  $("titulo").textContent = "Rutas de buses";
+  const cont = $("lista-buses");
+  cont.innerHTML = "";
+  p.rutas.forEach(r => {
+    const info = RUTAS[r];
+    const div = document.createElement("div");
+    div.className = "tarjeta bus";
+    div.innerHTML = `${iconoBus(info.color)}
+      <div>
+        <div class="badge" style="background:${info.color}">${r}</div>
+      </div>
+      <div style="flex:1">
+        <div style="font-weight:700">Ruta ${r}</div>
+        <div class="muted">Destinos principales:</div>
+        <ul style="margin:4px 0 0">${info.destinos.map(d=>`<li>${d}</li>`).join("")}</ul>
+      </div>`;
+    cont.appendChild(div);
+  });
+}
+
+function buscar(){
+  const q = norm($("destino").value);
+  const res = $("resultado");
+  if(!q){ res.innerHTML = `<div class="aviso">Escribe un destino primero.</div>`; return; }
+  const p = PARADEROS[paraderoActual()];
+  const coinciden = p.rutas.filter(r => RUTAS[r].destinos.some(d => norm(d).includes(q) || q.includes(norm(d))));
+  if(coinciden.length === 0){
+    res.innerHTML = `<div class="aviso">No encontramos rutas de este paradero que vayan a "${$("destino").value}". Prueba con otro destino o pregunta en la oficina de transporte.</div>`;
+    return;
+  }
+  const destinoOficial = DESTINOS.find(d => norm(d).includes(q) || q.includes(norm(d))) || $("destino").value;
+  const linkMaps = "https://www.google.com/maps/dir/?api=1"
+    + "&origin=" + p.lat + "," + p.lng
+    + "&destination=" + encodeURIComponent(destinoOficial + ", Lima, Perú")
+    + "&travelmode=transit";
+  res.innerHTML = `
+    <h2>Rutas que llegan a ${destinoOficial}</h2>
+    ${coinciden.map(r => `<div class="tarjeta bus">
+        <div class="badge" style="background:${RUTAS[r].color}">${r}</div>
+        <div style="font-weight:700">Ruta ${r}</div></div>`).join("")}
+    <a class="btn" href="${linkMaps}" target="_blank" rel="noopener">Ver la ruta desde este paradero en Google Maps</a>
+    <p class="muted">Se abrirá Google Maps en una pestaña nueva.</p>`;
+}
+
+function init(){
+  // Selector de paraderos (solo para pruebas; en la versión final cada QR fija su paradero)
+  const sel = $("selector");
+  Object.entries(PARADEROS).forEach(([id,p]) => {
+    const o = document.createElement("option");
+    o.value = id; o.textContent = p.nombre; sel.appendChild(o);
+  });
+  const actual = paraderoActual();
+  sel.value = actual;
+  sel.addEventListener("change", () => {
+    history.replaceState(null, "", "?p=" + sel.value);
+    mostrarParadero(sel.value);
+  });
+  mostrarParadero(actual);
+
+  const dl = $("lista-destinos");
+  DESTINOS.forEach(d => { const o = document.createElement("option"); o.value = d; dl.appendChild(o); });
+
+  $("buscar").addEventListener("click", buscar);
+  $("destino").addEventListener("keydown", e => { if(e.key === "Enter") buscar(); });
+}
+init();
+</script>
+</body>
+</html>
